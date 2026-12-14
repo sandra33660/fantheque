@@ -1,0 +1,334 @@
+"""
+Livre-jeu "4 en ligne" — modèle paramétrique (CadQuery).
+
+Le livre est fait de deux moitiés :
+  * le BAC (moitié du bas) : reste à plat, range les jetons ;
+  * la GRILLE (moitié du haut), soudée au DOS : en ouvrant, le dos se pose
+    à plat sur la table et la grille se retrouve debout.
+Une charnière à piano (axe = un bout de filament 1,75 mm) relie le bac au dos.
+
+Repère (livre fermé, posé à plat) :
+  x = le long du dos (hauteur du livre)
+  y = du dos vers la tranche (largeur)
+  z = vers le haut (bac en bas, grille au-dessus)
+
+Lancer :  python3 livre_4_en_ligne.py   -> fichiers dans ./stl et ./rendus
+"""
+import math
+import os
+
+import cadquery as cq
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "stl")
+os.makedirs(OUT, exist_ok=True)
+
+# ----------------------------------------------------------------- paramètres
+TITRE = "4 EN LIGNE"
+POLICE = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+# jetons
+JD = 26.0            # diamètre d'un jeton
+JT = 5.2             # épaisseur d'un jeton
+COLS, ROWS = 7, 6
+
+# grille
+FP = 2.4             # plaque avant (côté joueur, face au bac)
+SLOT = 6.4           # fente où glissent les jetons
+BP = 2.8             # plaque arrière = couverture
+TB = FP + SLOT + BP  # épaisseur de la moitié grille
+COLW = JD + 1.2      # largeur d'une colonne
+DIV = 2.8            # cloison entre colonnes
+PITCH = COLW + DIV
+FRAME = 10.4         # cadre latéral
+HOLE = 22.0          # trous de la grille
+DROP = 28.0          # zone de chute (pas de plaque avant) sous la tirette
+BAR_Y0, BAR_Y1 = 30.0, 36.0   # rainure de la tirette
+GROOVE = 1.0         # profondeur de la rainure dans chaque plaque
+ROW0 = BAR_Y1        # les jetons reposent sur la tirette
+
+H = 2 * FRAME + COLS * COLW + (COLS - 1) * DIV   # 228 : hauteur du livre
+W = 205.0                                        # largeur d'une moitié
+
+# bac
+TA = 18.0            # épaisseur du bac
+WALL = 2.4
+FLOOR = 2.4
+YB = 0.3             # jeu entre le dos et le bac
+
+# couverture / dos
+S = 3.0              # épaisseur du dos
+OV = 1.5             # débord de la couverture (chasse)
+INLAY = 0.6          # profondeur du titre incrusté
+
+# charnière
+YA, ZA = 1.0, 4.0    # position de l'axe
+RK = 4.0             # rayon des charnons
+RC = 4.5             # rayon de dégagement
+PIN = 2.1            # trou pour filament 1,75 mm
+GAP = 0.4
+NSEG = 11
+SEG = (H - (NSEG - 1) * GAP) / NSEG
+
+# aimants 6 x 3 mm
+MAG_D, MAG_H = 6.2, 3.2
+MAG_POS = [(5.5, W - 7.0), (H - 5.5, W - 7.0)]
+
+# hauteurs utiles de la grille (repère livre fermé)
+Z0 = TA
+ZF = TA + FP
+ZB = TA + FP + SLOT
+ZT = TA + TB
+
+
+# ------------------------------------------------------------------- helpers
+def box(x0, x1, y0, y1, z0, z1):
+    return (cq.Workplane("XY")
+            .box(x1 - x0, y1 - y0, z1 - z0, centered=False)
+            .translate((x0, y0, z0)))
+
+
+def cyl_x(x0, x1, y, z, r):
+    return (cq.Workplane("YZ", origin=(x0, 0, 0))
+            .center(y, z).circle(r).extrude(x1 - x0))
+
+
+def cyls_z(points, z0, z1, r):
+    return (cq.Workplane("XY", origin=(0, 0, z0))
+            .pushPoints(points).circle(r).extrude(z1 - z0))
+
+
+def segments():
+    """(début, fin, propriétaire) ; 'S' = dos/grille, 'A' = bac."""
+    out = []
+    for k in range(NSEG):
+        s = k * (SEG + GAP)
+        out.append((s, s + SEG, "S" if k % 2 == 0 else "A"))
+    return out
+
+
+def page_grooves(x0, x1, y0, y1, z0, z1, faces):
+    """Fines rainures horizontales imitant les pages sur les faces données."""
+    cut = None
+    z = z0
+    while z + 0.4 <= z1:
+        for f in faces:
+            if f == "x0":
+                b = box(x0 - 1, x0 + 0.3, y0, y1, z, z + 0.4)
+            elif f == "x1":
+                b = box(x1 - 0.3, x1 + 1, y0, y1, z, z + 0.4)
+            else:  # "y1"
+                b = box(x0, x1, y1 - 0.3, y1 + 1, z, z + 0.4)
+            cut = b if cut is None else cut.union(b)
+        z += 1.0
+    return cut
+
+
+# ----------------------------------------------------------------------- BAC
+def make_bac():
+    a = box(0, H, YB, W, 0, TA)
+    a = a.cut(box(WALL, H - WALL, YB + WALL, W - WALL, FLOOR, TA + 1))
+    # couverture avec débord
+    a = a.union(box(-OV, H + OV, YB, W + OV, 0, FLOOR))
+    # séparation des deux couleurs de jetons
+    a = a.union(box(H / 2 - 0.8, H / 2 + 0.8, YB + WALL, W - WALL, FLOOR, TA - 3))
+    # plots + trous d'aimants
+    for xc, yc in MAG_POS:
+        x0 = 0 if xc < H / 2 else H - 11
+        a = a.union(box(x0, x0 + 11, W - 13, W, 0, TA))
+    a = a.cut(cyls_z(MAG_POS, TA - MAG_H, TA + 1, MAG_D / 2))
+    # pages
+    a = a.cut(page_grooves(0, H, YB + 3, W, FLOOR + 0.8, TA - 0.8,
+                           ["x0", "x1", "y1"]))
+    # charnière
+    for s, e, who in segments():
+        if who == "A":
+            a = a.union(cyl_x(s, e, YA, ZA, RK))
+        else:
+            a = a.cut(cyl_x(s - GAP, e + GAP, YA, ZA, RC))
+    a = a.cut(cyl_x(-5, H + 5, YA, ZA, PIN / 2))
+    return a
+
+
+# -------------------------------------------------------- GRILLE + DOS
+def col_x0(j):
+    return FRAME + j * PITCH
+
+
+def make_grille():
+    b = box(0, H, 0, W, Z0, ZT)
+    # couverture avec débord
+    b = b.union(box(-OV, H + OV, 0, W + OV, ZT - BP, ZT))
+    # fente de toutes les colonnes
+    b = b.cut(box(FRAME, H - FRAME, -1, W + 1, ZF, ZB))
+    # cloisons
+    for j in range(COLS - 1):
+        x0 = col_x0(j) + COLW
+        b = b.union(box(x0, x0 + DIV, BAR_Y1 + 0.2, W, ZF, ZB))
+    # zone de chute : pas de plaque avant
+    b = b.cut(box(FRAME, H - FRAME, -1, DROP, Z0 - 1, ZF))
+    # rainure + passage de la tirette (borgne à gauche, ouvert à droite)
+    b = b.cut(box(FRAME - 2.6, H + 1, BAR_Y0, BAR_Y1, ZF - GROOVE, ZB + GROOVE))
+    # poche pour attraper la tirette
+    b = b.cut(box(H - 6, H + 1, BAR_Y0 - 5, BAR_Y1 + 5, Z0 + 0.8, ZT - 1.4))
+    # trous de la grille
+    pts = [(col_x0(j) + COLW / 2, ROW0 + JD / 2 + i * JD)
+           for j in range(COLS) for i in range(ROWS)]
+    b = b.cut(cyls_z(pts, Z0 - 1, ZT + 1, HOLE / 2))
+    # chanfreins d'entrée des jetons
+    for zc, sgn in ((ZF, -1), (ZB, 1)):
+        tri = (cq.Workplane("YZ", origin=(FRAME, 0, 0))
+               .polyline([(W - 2.5, zc), (W + 0.1, zc), (W + 0.1, zc + sgn * 1.4)])
+               .close().extrude(H - 2 * FRAME))
+        b = b.cut(tri)
+    # aimants
+    b = b.cut(cyls_z(MAG_POS, Z0 - 1, Z0 + MAG_H, MAG_D / 2))
+    # pages sur les côtés
+    b = b.cut(page_grooves(0, H, 3, W, Z0 + 0.6, ZB - 0.4, ["x0", "x1"]))
+    # dos
+    b = b.union(box(-OV, H + OV, -S, 0, ZA + 1.0, ZT))
+    for s, e, who in segments():
+        if who == "S":
+            b = b.union(cyl_x(s, e, YA, ZA, RK))
+        else:
+            b = b.cut(cyl_x(s - GAP, e + GAP, YA, ZA, RC))
+    b = b.cut(cyl_x(-5, H + 5, YA, ZA, PIN / 2))
+    return b
+
+
+def make_titre():
+    zc = (ZT + 9.0) / 2
+    plane = cq.Plane(origin=(H / 2, -S, zc), xDir=(1, 0, 0), normal=(0, -1, 0))
+    t = cq.Workplane(plane).text(TITRE, 11, -INLAY, combine=False,
+                                 fontPath=POLICE, halign="center",
+                                 valign="center")
+    for xc in (16.0, H - 16.0):
+        t = t.union(box(xc - 1.0, xc + 1.0, -S, -S + INLAY, 9.5, ZT - 1.5))
+        t = t.union(box(xc - 5.0, xc - 4.0, -S, -S + INLAY, 9.5, ZT - 1.5))
+    return t
+
+
+def make_tirette():
+    t = box(FRAME - 2.4, H - 0.6, BAR_Y0 + 0.2, BAR_Y1 - 0.2,
+            ZF - GROOVE + 0.2, ZB + GROOVE - 0.2)
+    t = t.cut(cyls_z([(H - 4.0, (BAR_Y0 + BAR_Y1) / 2)], 0, 60, 1.6))
+    return t
+
+
+def make_jeton():
+    j = (cq.Workplane("XY").circle(JD / 2).extrude(JT)
+         .edges().chamfer(0.6))
+    ring = (cq.Workplane("XY", origin=(0, 0, JT - 0.4))
+            .circle(9.5).circle(8.5).extrude(1))
+    return j.cut(ring)
+
+
+# -------------------------------------------------------------------- export
+def export(shape, name):
+    path = os.path.join(OUT, name)
+    cq.exporters.export(shape, path, tolerance=0.02, angularTolerance=0.15)
+    print("  ->", name)
+
+
+def build():
+    print(f"Livre : {H + 2*OV:.1f} x {W + OV + S:.1f} x {ZT:.1f} mm")
+    bac = make_bac()
+    grille = make_grille()
+    titre = make_titre()
+    grille = grille.cut(titre)
+    tirette = make_tirette()
+    jeton = make_jeton()
+    return dict(bac=bac, grille=grille, titre=titre, tirette=tirette,
+                jeton=jeton)
+
+
+def split_colors(p):
+    """Sépare chaque moitié en corps 'couverture' (couleur) et 'pages' (blanc)."""
+    big = 1000
+    bac_cov = p["bac"].intersect(box(-big, big, -big, big, -1, FLOOR))
+    bac_pag = p["bac"].cut(box(-big, big, -big, big, -1, FLOOR))
+    cov_zone = (box(-big, big, -big, big, ZT - BP, big)
+                .union(box(-big, big, -big, 0, -big, big)))
+    gr_cov = p["grille"].intersect(cov_zone)
+    gr_pag = p["grille"].cut(cov_zone)
+    return bac_cov, bac_pag, gr_cov, gr_pag
+
+
+def flip_for_print(shape):
+    """La grille s'imprime couverture contre le plateau."""
+    return shape.rotate((0, 0, 0), (1, 0, 0), 180).translate((0, 0, ZT))
+
+
+if __name__ == "__main__":
+    p = build()
+    bac_cov, bac_pag, gr_cov, gr_pag = split_colors(p)
+
+    print("Fichiers d'impression :")
+    export(bac_cov, "1_bac_couverture.stl")
+    export(bac_pag, "1_bac_pages.stl")
+    export(flip_for_print(gr_cov), "2_grille_couverture.stl")
+    export(flip_for_print(gr_pag), "2_grille_pages.stl")
+    export(flip_for_print(p["titre"]), "2_grille_titre.stl")
+    tir = p["tirette"].translate((0, 0, 0))
+    bb = tir.val().BoundingBox()
+    export(tir.translate((-bb.xmin, -bb.ymin, -bb.zmin)), "3_tirette.stl")
+    export(p["jeton"], "4_jeton.stl")
+
+    # pièces de test (rapides) : un bout de charnière + une colonne
+    xs = 2 * (SEG + GAP) + SEG
+    test_box = box(-5, xs, -10, 16, -5, 40)
+    export(p["bac"].intersect(test_box), "0_test_charniere_bac.stl")
+    export(flip_for_print(p["grille"].intersect(test_box)),
+           "0_test_charniere_dos.stl")
+    col_box = box(-5, FRAME + PITCH + 4, 24, 100, 0, 40)
+    export(flip_for_print(p["grille"].intersect(col_box)),
+           "0_test_colonne.stl")
+    export(box(FRAME - 2.4, FRAME + PITCH + 4, BAR_Y0 + 0.2, BAR_Y1 - 0.2,
+               ZF - GROOVE + 0.2, ZB + GROOVE - 0.2)
+           .translate((-(FRAME - 2.4), -(BAR_Y0 + 0.2), -(ZF - GROOVE + 0.2))),
+           "0_test_tirette.stl")
+
+    # scènes pour les rendus (repère livre fermé)
+    R = os.path.join(HERE, "rendus", "scene")
+    os.makedirs(R, exist_ok=True)
+
+    def rexp(shape, name):
+        cq.exporters.export(shape, os.path.join(R, name),
+                            tolerance=0.08, angularTolerance=0.3)
+
+    rexp(bac_cov, "ferme_bac_cov.stl")
+    rexp(bac_pag, "ferme_bac_pag.stl")
+    rexp(gr_cov, "ferme_gr_cov.stl")
+    rexp(gr_pag, "ferme_gr_pag.stl")
+    rexp(p["titre"], "ferme_titre.stl")
+    rexp(p["tirette"], "ferme_tirette.stl")
+
+    # livre ouvert : la grille pivote de 90° autour de l'axe de charnière
+    def ouvre(s):
+        return s.rotate((0, YA, ZA), (1, YA, ZA), 90)
+
+    rexp(ouvre(gr_cov), "ouvert_gr_cov.stl")
+    rexp(ouvre(gr_pag), "ouvert_gr_pag.stl")
+    rexp(ouvre(p["titre"]), "ouvert_titre.stl")
+    rexp(ouvre(p["tirette"]), "ouvert_tirette.stl")
+    # quelques jetons dans la grille et dans le bac
+    zc = (ZF + ZB) / 2 - JT / 2
+    rouges, jaunes = None, None
+    partie = [(3, 0, "r"), (3, 1, "j"), (2, 0, "j"), (4, 0, "r"), (4, 1, "j"),
+              (3, 2, "r"), (5, 0, "j"), (2, 1, "r"), (1, 0, "r")]
+    for j, i, c in partie:
+        x = col_x0(j) + COLW / 2
+        y = ROW0 + JD / 2 + i * JD
+        s = ouvre(p["jeton"].translate((x, y, zc)))
+        if c == "r":
+            rouges = s if rouges is None else rouges.union(s)
+        else:
+            jaunes = s if jaunes is None else jaunes.union(s)
+    for k in range(12):
+        x = 25 + (k % 3) * 28
+        y = 40 + (k // 3) * 30
+        rouges = rouges.union(p["jeton"].translate((x, y, FLOOR)))
+        jaunes = jaunes.union(p["jeton"].translate((H - x, y + 8, FLOOR)))
+    rexp(rouges, "ouvert_rouges.stl")
+    rexp(jaunes, "ouvert_jaunes.stl")
+    print("OK")
