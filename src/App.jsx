@@ -9,6 +9,10 @@ import FicheFic from "./screens/FicheFic";
 import Stats from "./screens/Stats";
 import Retrouve from "./screens/Retrouve";
 import Profil from "./screens/Profil";
+import Importer from "./screens/Importer";
+import { decoderLien, lireDonnees } from "./lib/import";
+
+const CLE_RECUES = "fantheque-import";
 
 const STYLES_GLOBAUX = `
   @import url('https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Outfit:wght@200;300;400;500&display=swap');
@@ -25,6 +29,36 @@ export default function App() {
   const [fics, setFics] = useState([]);
   const [moments, setMoments] = useState([]);
   const [lectures, setLectures] = useState([]);
+  const [recues, setRecues] = useState(null); // fics envoyées par l'outil navigateur
+
+  /* Données reçues dans l'adresse (#import=…) : gardées le temps de se connecter */
+  useEffect(() => {
+    const code = window.location.hash.match(/^#import=(.+)$/)?.[1];
+    if (code) {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      decoderLien(code)
+        .then((texte) => {
+          sessionStorage.setItem(CLE_RECUES, texte);
+          setRecues(lireDonnees(texte));
+          setEcran("importer");
+        })
+        .catch((e) => console.error("Import illisible :", e));
+    } else {
+      const texte = sessionStorage.getItem(CLE_RECUES);
+      if (texte) {
+        try {
+          setRecues(lireDonnees(texte));
+          setEcran("importer");
+        } catch {
+          sessionStorage.removeItem(CLE_RECUES);
+        }
+      }
+    }
+  }, []);
+  const oublierRecues = () => {
+    sessionStorage.removeItem(CLE_RECUES);
+    setRecues(null);
+  };
 
   /* Session : réelle via Supabase, ou factice en mode démo */
   useEffect(() => {
@@ -140,7 +174,9 @@ export default function App() {
                 />
               ) : (
                 <>
-                  {ecran === "biblio" && <Bibliotheque fics={fics} ouvrirFic={ouvrirFic} />}
+                  {ecran === "biblio" && (
+                    <Bibliotheque fics={fics} ouvrirFic={ouvrirFic} ouvrirImport={() => changerEcran("importer")} />
+                  )}
                   {ecran === "ajouter" && (
                     <Ajouter
                       apresAjout={async () => {
@@ -153,12 +189,22 @@ export default function App() {
                     <Retrouve fics={fics} moments={moments} ouvrirFic={ouvrirFic} />
                   )}
                   {ecran === "stats" && <Stats fics={fics} lectures={lectures} />}
-                  {ecran === "profil" && <Profil session={session} fics={fics} />}
+                  {ecran === "profil" && (
+                    <Profil session={session} fics={fics} ouvrirImport={() => changerEcran("importer")} />
+                  )}
+                  {ecran === "importer" && (
+                    <Importer
+                      fics={fics}
+                      recues={recues}
+                      oublierRecues={oublierRecues}
+                      apresImport={recharger}
+                    />
+                  )}
                 </>
               )}
             </div>
 
-            {!ficOuverte && ecran !== "ajouter" && (
+            {!ficOuverte && ecran !== "ajouter" && ecran !== "importer" && (
               <button
                 onClick={() => changerEcran("ajouter")}
                 aria-label="Ajouter une fic"

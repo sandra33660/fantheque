@@ -2,14 +2,26 @@ import React, { useState } from "react";
 import { C, serif, sans } from "../lib/theme";
 import { Entete, Etiquette, Trait } from "../components/ui";
 
-export default function Bibliotheque({ fics, ouvrirFic }) {
+const sansAccent = (t = "") => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export default function Bibliotheque({ fics, ouvrirFic, ouvrirImport }) {
   const [onglet, setOnglet] = useState("encours");
+  const [recherche, setRecherche] = useState("");
+  const [limite, setLimite] = useState(40);
   const onglets = [
     { id: "encours", label: "En cours" },
     { id: "alire", label: "À lire" },
     { id: "finies", label: "Terminées" },
   ];
-  const visibles = fics.filter((f) => f.liste === onglet);
+  const mots = sansAccent(recherche).split(/\s+/).filter(Boolean);
+  const correspond = (f) => {
+    if (!mots.length) return true;
+    const t = sansAccent([f.titre, f.auteur, f.ship, f.fandom, (f.tags || []).join(" ")].join(" "));
+    return mots.every((m) => t.includes(m));
+  };
+  const filtrees = fics.filter((f) => f.liste === onglet && correspond(f));
+  const visibles = filtrees.slice(0, limite);
+  const compte = (id) => fics.filter((f) => f.liste === id).length;
 
   return (
     <div style={{ padding: "0 24px" }}>
@@ -20,7 +32,10 @@ export default function Bibliotheque({ fics, ouvrirFic }) {
           return (
             <button
               key={o.id}
-              onClick={() => setOnglet(o.id)}
+              onClick={() => {
+                setOnglet(o.id);
+                setLimite(40);
+              }}
               style={{
                 background: "none",
                 border: "none",
@@ -36,10 +51,36 @@ export default function Bibliotheque({ fics, ouvrirFic }) {
               }}
             >
               {o.label}
+              {fics.length > 20 && <span style={{ color: C.nude, fontWeight: 300 }}> {compte(o.id)}</span>}
             </button>
           );
         })}
       </div>
+
+      {fics.length > 8 && (
+        <input
+          type="search"
+          value={recherche}
+          onChange={(e) => {
+            setRecherche(e.target.value);
+            setLimite(40);
+          }}
+          placeholder="Titre, autrice, couple, tag…"
+          style={{
+            width: "100%",
+            background: "transparent",
+            border: "none",
+            borderBottom: `1px solid ${C.filet}`,
+            outline: "none",
+            fontFamily: serif,
+            fontSize: 16,
+            fontStyle: "italic",
+            color: C.charbon,
+            padding: "8px 0",
+            margin: "4px 0 10px",
+          }}
+        />
+      )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 6 }}>
         {visibles.map((f) => (
@@ -91,6 +132,44 @@ export default function Bibliotheque({ fics, ouvrirFic }) {
             </div>
           </div>
         ))}
+        {filtrees.length > limite && (
+          <button
+            onClick={() => setLimite(limite + 80)}
+            style={{
+              background: "none",
+              border: `1px solid ${C.filet}`,
+              borderRadius: 999,
+              padding: "11px 0",
+              fontFamily: sans,
+              fontSize: 10.5,
+              letterSpacing: 2,
+              textTransform: "uppercase",
+              color: C.taupe,
+              cursor: "pointer",
+            }}
+          >
+            Voir plus · {filtrees.length - limite} restantes
+          </button>
+        )}
+        {fics.length === 0 && ouvrirImport && (
+          <button
+            onClick={ouvrirImport}
+            style={{
+              background: C.nudePale,
+              border: `1px solid ${C.nude}`,
+              borderRadius: 999,
+              padding: "12px 0",
+              fontFamily: sans,
+              fontSize: 11,
+              letterSpacing: 2,
+              textTransform: "uppercase",
+              color: C.nude,
+              cursor: "pointer",
+            }}
+          >
+            Importer mes fics Wattpad & FanFiction
+          </button>
+        )}
         {visibles.length === 0 && (
           <div
             style={{

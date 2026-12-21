@@ -20,6 +20,9 @@ create table public.fics (
   tags        text[] not null default '{}',
   note_perso  text not null default '',
   liste       text not null default 'alire' check (liste in ('alire', 'encours', 'finies')),
+  resume      text not null default '',
+  mots        integer,
+  sources     text[] not null default '{}',   -- ex. {ffn:12345, wp:67890} (import, anti-doublons)
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );

@@ -4,7 +4,7 @@ import { modeDemo } from "../lib/api";
 import { C, serif, sans } from "../lib/theme";
 import { Entete, Etiquette } from "../components/ui";
 
-export default function Profil({ session, fics }) {
+export default function Profil({ session, fics, ouvrirImport }) {
   const email = session?.user?.email ?? "";
   const initiale = (email[0] || "F").toUpperCase();
   const depuis = session?.user?.created_at
@@ -29,6 +29,7 @@ export default function Profil({ session, fics }) {
   };
 
   const lignes = [
+    { label: "Importer mes fics", badge: "Wattpad · FFnet", action: ouvrirImport },
     { label: "Exporter ma bibliothèque", badge: "JSON", action: exporter },
     { label: "Thème", badge: "Élégance" },
     { label: "Rappels de lecture", badge: "Bientôt" },

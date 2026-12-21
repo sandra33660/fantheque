@@ -13,6 +13,7 @@ export default function FicheFic({ fic, moments, retour, onMaj }) {
   const [notePerso, setNotePerso] = useState(fic.note_perso ?? "");
   const [souvenir, setSouvenir] = useState("");
   const [occupe, setOccupe] = useState(false);
+  const [resumeOuvert, setResumeOuvert] = useState(false);
   const pct = fic.total ? Math.round((fic.lus / fic.total) * 100) : 0;
 
   const plusUnChapitre = async () => {
@@ -147,6 +148,48 @@ export default function FicheFic({ fic, moments, retour, onMaj }) {
       </div>
 
       <div style={{ height: 1, background: C.filet, margin: "26px 0" }} />
+
+      {/* Résumé et liens (fics importées) */}
+      {(fic.resume || (fic.sources || []).length > 1) && (
+        <>
+          {fic.resume && (
+            <>
+              <Etiquette>Résumé{fic.mots ? ` · ${fic.mots.toLocaleString("fr-FR")} mots` : ""}</Etiquette>
+              <div
+                onClick={() => setResumeOuvert(!resumeOuvert)}
+                style={{
+                  fontFamily: serif,
+                  fontSize: 15.5,
+                  fontStyle: "italic",
+                  color: C.charbon,
+                  lineHeight: 1.5,
+                  marginTop: 8,
+                  whiteSpace: "pre-line",
+                  cursor: "pointer",
+                  ...(resumeOuvert ? {} : { display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }),
+                }}
+              >
+                {fic.resume}
+              </div>
+            </>
+          )}
+          {(fic.sources || []).length > 1 && (
+            <div style={{ display: "flex", gap: 14, marginTop: 12, flexWrap: "wrap" }}>
+              {fic.sources.map((s) => {
+                const [site, id] = s.split(":");
+                const url =
+                  site === "ffn" ? `https://www.fanfiction.net/s/${id}/1/` : site === "wp" ? `https://www.wattpad.com/story/${id}` : null;
+                return url ? (
+                  <a key={s} href={url} target="_blank" rel="noreferrer" style={{ fontFamily: sans, fontSize: 10.5, letterSpacing: 1.5, textTransform: "uppercase", color: C.nude }}>
+                    Sur {site === "ffn" ? "FanFiction" : "Wattpad"} ↗
+                  </a>
+                ) : null;
+              })}
+            </div>
+          )}
+          <div style={{ height: 1, background: C.filet, margin: "26px 0" }} />
+        </>
+      )}
 
       {/* Note + lien */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

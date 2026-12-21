@@ -117,12 +117,58 @@ const idDemo = () =>
 
 export async function listerFics() {
   if (modeDemo) return [...demo.fics];
-  const { data, error } = await supabase
-    .from("fics")
-    .select("*")
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return data;
+  // Supabase renvoie au plus 1000 lignes par requête : on pagine.
+  const toutes = [];
+  for (let debut = 0; ; debut += 1000) {
+    const { data, error } = await supabase
+      .from("fics")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(debut, debut + 999);
+    if (error) throw error;
+    toutes.push(...data);
+    if (data.length < 1000) return toutes;
+  }
+}
+
+/* Import en masse : insertions par paquets, puis fusions une à une */
+export async function importerFics(nouvelles, fusions, progres = () => {}) {
+  const total = nouvelles.length + fusions.length;
+  let fait = 0;
+  if (modeDemo) {
+    for (const f of nouvelles) demo.fics.unshift({ id: idDemo(), note: null, note_perso: "", ...f });
+    for (const { id, champs } of fusions) Object.assign(demo.fics.find((f) => f.id === id) || {}, champs);
+    progres(total, total);
+    return;
+  }
+  for (let i = 0; i < nouvelles.length; i += 200) {
+    const paquet = nouvelles.slice(i, i + 200);
+    const { error } = await supabase.from("fics").insert(paquet);
+    if (error) throw error;
+    fait += paquet.length;
+    progres(fait, total);
+  }
+  for (const { id, champs } of fusions) {
+    const { error } = await supabase.from("fics").update(champs).eq("id", id);
+    if (error) throw error;
+    progres(++fait, total);
+  }
+}
+
+/* Listes de lecture publiques Wattpad (fonction serveur « wattpad ») */
+export async function listesWattpad(nom) {
+  if (modeDemo) throw new Error("Import Wattpad indisponible en mode démo.");
+  const { data, error } = await supabase.functions.invoke("wattpad", { body: { user: nom } });
+  if (error) {
+    let message = error.message;
+    try {
+      message = (await error.context.json()).error || message;
+    } catch {}
+    throw new Error(message);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data.lists;
 }
 
 export async function ajouterFic(fic) {

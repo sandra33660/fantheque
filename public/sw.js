@@ -1,5 +1,5 @@
 // Service worker : l'appli s'ouvre même sans réseau (les données Supabase, elles, demandent une connexion).
-const CACHE = "fantheque-v1";
+const CACHE = "fantheque-v2";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "index.html", "manifest.webmanifest"])).then(() => self.skipWaiting()));
