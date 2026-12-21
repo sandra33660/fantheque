@@ -46,13 +46,11 @@ essayer, mais rien n'est sauvegardé.
 L'appli est publiée automatiquement sur **GitHub Pages** à chaque modification
 (workflow `.github/workflows/pages.yml`) : **https://sandra33660.github.io/fantheque/**
 
-1. Activer une fois : **Settings → Pages → Source : GitHub Actions**.
-2. Pour la sauvegarde réelle en ligne, ajoute dans **Settings → Secrets and
-   variables → Actions → onglet Variables** :
-   `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` (les mêmes valeurs que `.env`),
-   puis relance le workflow. Sans elles, la version en ligne est en mode démo.
+1. Activer une fois : **Settings → Pages → Source : GitHub Actions** (fait).
+2. La version en ligne est branchée sur le projet Supabase **fantheque** (Paris) :
+   ses infos publiques sont dans `.env.production`.
 3. Dans Supabase, **Authentication → URL Configuration → Site URL** :
-   mets l'adresse ci-dessus (pour les liens de confirmation par email).
+   mets l'adresse ci-dessus, pour que le lien de confirmation par email ramène à l'appli.
 
 **Installer sur Android (Samsung…)** : ouvre l'adresse dans Chrome → menu ⋮ →
 « Ajouter à l'écran d'accueil ». Sur **Samsung Internet** : menu ≡ → « Ajouter la

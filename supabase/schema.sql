@@ -49,23 +49,27 @@ alter table public.lectures enable row level security;
 
 create policy "fics : propriétaire uniquement"
   on public.fics for all
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 create policy "moments : propriétaire uniquement"
   on public.moments for all
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 create policy "lectures : propriétaire uniquement"
   on public.lectures for all
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- ── updated_at automatique sur les fics ─────────────────────
 create or replace function public.maj_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
@@ -82,3 +86,4 @@ create index fics_user_idx     on public.fics (user_id);
 create index moments_user_idx  on public.moments (user_id);
 create index moments_fic_idx   on public.moments (fic_id);
 create index lectures_user_idx on public.lectures (user_id, jour);
+create index lectures_fic_idx  on public.lectures (fic_id);

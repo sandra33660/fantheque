@@ -18,7 +18,11 @@ export default function Connexion() {
     setChargement(true);
     try {
       if (mode === "inscription") {
-        const { error } = await supabase.auth.signUp({ email, password: mdp });
+        const { error } = await supabase.auth.signUp({
+          email,
+          password: mdp,
+          options: { emailRedirectTo: window.location.origin + window.location.pathname },
+        });
         if (error) throw error;
         setInfo("Compte créé ! Vérifie ta boîte mail pour confirmer ton adresse.");
       } else {
