@@ -99,33 +99,53 @@
         await pause(400);
       }
     }
+    // Détails déjà récupérés lors d'une session précédente (gardés sur ce téléphone)
+    const CLE = "fanthequeDetailsFFN";
+    let cache = {};
+    try { cache = JSON.parse(localStorage.getItem(CLE) || "{}"); } catch (e) {}
+    const sauver = () => { try { localStorage.setItem(CLE, JSON.stringify(cache)); } catch (e) {} };
+    for (const it of items.values()) if (it.src === "ffn" && cache[it.sid]) Object.assign(it, cache[it.sid]);
     const aCompleter = [...items.values()].filter((it) => it.src === "ffn" && !it.resume);
     if (!aCompleter.length) return;
+    const dejaFaites = [...items.values()].filter((it) => it.src === "ffn" && it.resume).length;
     const b = "display:block;width:100%;margin:10px 0;padding:14px;border-radius:999px;font:500 13px sans-serif;letter-spacing:2px;text-transform:uppercase;";
     const oui = await new Promise((res) => {
-      ecrire("<p><b>" + items.size + " fics trouvées.</b></p><p>Récupérer aussi le résumé, le fandom, le couple et le nombre de chapitres de chacune ? Environ " +
-        Math.max(1, Math.ceil(aCompleter.length / 60)) + " min : garde l'écran allumé.</p>" +
+      ecrire("<p><b>" + items.size + " fics trouvées.</b>" + (dejaFaites ? " Détails déjà récupérés pour " + dejaFaites + "." : "") +
+        "</p><p>Récupérer le résumé, le fandom, le couple et les chapitres des " + aCompleter.length +
+        " autres ? FanFiction limite la vitesse : environ " + Math.max(1, Math.ceil((aCompleter.length * 3) / 60)) +
+        " min. Branche le téléphone et garde l'écran allumé. Tu peux arrêter quand tu veux : la suite reprendra plus tard.</p>" +
         "<button id='fq-oui' style='" + b + "border:none;background:#2B2627;color:#fff'>Oui, les détails</button>" +
-        "<button id='fq-non' style='" + b + "border:1px solid #ECE5DF;background:transparent;color:#A89B96'>Non, juste la liste</button>");
+        "<button id='fq-non' style='" + b + "border:1px solid #ECE5DF;background:transparent;color:#A89B96'>Non, envoyer maintenant</button>");
       boite.querySelector("#fq-oui").onclick = () => res(true);
       boite.querySelector("#fq-non").onclick = () => res(false);
     });
     if (!oui) return;
-    let i = 0, stop = false;
+    let i = 0, stop = false, faites = 0;
+    const etat = (txt) => {
+      ecrire("<p>Détails des fics : " + i + " / " + aCompleter.length + "</p><p style='color:#A89B96'>" + txt + "</p>" +
+        "<button id='fq-stop' style='" + b + "border:1px solid #ECE5DF;background:transparent;color:#A89B96'>Arrêter et envoyer</button>");
+      boite.querySelector("#fq-stop").onclick = () => { stop = true; };
+    };
+    const attendre = async (secondes, txt) => {
+      for (let t = secondes; t > 0 && !stop; t--) { etat(txt + " " + t + " s"); await pause(1000); }
+    };
     for (const it of aCompleter) {
       if (stop) break;
       i++;
-      ecrire("<p>Détails des fics : " + i + " / " + aCompleter.length + "</p><p style='color:#A89B96'>Titre, résumé, fandom, couple, chapitres…</p>" +
-        "<button id='fq-stop' style='" + b + "border:1px solid #ECE5DF;background:transparent;color:#A89B96'>Arrêter et envoyer</button>");
-      boite.querySelector("#fq-stop").onclick = () => { stop = true; };
-      try {
-        for (let essai = 0; ; essai++) {
-          try { await ffnDetails(it); break; }
-          catch (e) { if (essai >= 3) throw e; await pause(5000 * (essai + 1)); }
-        }
-      } catch (e) { erreurs.push("Détails arrêtés (" + e.message + ") après " + (i - 1) + " fics"); break; }
-      await pause(400);
+      etat("Titre, résumé, fandom, couple, chapitres…");
+      let ok = false;
+      for (let essai = 0; essai < 6 && !stop; essai++) {
+        try { await ffnDetails(it); ok = true; break; }
+        catch (e) { await attendre(e.message === "HTTP 429" ? 60 * (essai + 1) : 10, "FanFiction demande une pause, reprise dans"); }
+      }
+      if (!ok) { if (!stop) erreurs.push("Détails arrêtés après " + faites + " fics : relance l'outil plus tard pour continuer."); break; }
+      faites++;
+      cache[it.sid] = { titre: it.titre, auteur: it.auteur, resume: it.resume || " ", meta: it.meta, fandom: it.fandom, complete: it.complete };
+      if (faites % 10 === 0) sauver();
+      await pause(2500);
     }
+    sauver();
+    if (stop && i < aCompleter.length) erreurs.push("Arrêté : " + (aCompleter.length - i) + " fics sans détails, relance l'outil plus tard pour les compléter.");
   };
 
   const wpDepuis = (s, groupe) => ({
