@@ -31,6 +31,7 @@
   };
   const net = (s) => (s || "").replace(/\s+/g, " ").trim();
   const erreurs = [];
+  let redirige = false;
 
   const ffnLire = (doc, groupe) => {
     let nouveaux = 0, vus = 0;
@@ -83,14 +84,18 @@
   };
 
   const ffn = async () => {
-    ffnLire(document, "Favoris FFnet");
+    ffnLire(document, /alert/.test(location.pathname) ? "Suivis FFnet" : "Favoris FFnet");
     for (const [chemin, groupe] of [["/favorites/story.php", "Favoris FFnet"], ["/alert/story.php", "Suivis FFnet"]]) {
       for (let p = 1; p <= 100; p++) {
         ecrire("<p>FanFiction.Net · " + groupe + " · page " + p + "…</p><p>" + items.size + " fics trouvées</p>");
         try {
           const n = ffnLire(await page(chemin + "?p=" + p), groupe);
           if (!n) break;
-        } catch (e) { erreurs.push(groupe + " : " + e.message); break; }
+        } catch (e) {
+          erreurs.push(groupe + " : " + e.message);
+          if (e instanceof TypeError) redirige = true;
+          break;
+        }
         await pause(400);
       }
     }
@@ -177,6 +182,9 @@
     (erreurs.length ? "<p style='color:#C9897B'>" + erreurs.map(echap).join("<br>") + "</p>" : "") +
     (liste.length && lien ? "<a href='" + lien + "' style='" + bouton + "background:#2B2627;color:#fff'>Envoyer dans la Fanthèque</a>" : "") +
     (liste.length ? "<button id='fq-copier' style='" + bouton + "background:#F4E7E2;color:#C9897B'>Copier les données</button>" : "") +
+    (redirige ? "<p>FanFiction a redirigé l'outil vers une autre adresse. Touche le bouton ci-dessous, puis <b>relance l'outil Fantheque</b> sur la page qui s'ouvre.</p>" +
+      "<a href='/favorites/story.php' style='" + bouton + "background:#2B2627;color:#fff'>Ouvrir mes favoris</a>" +
+      "<a href='/alert/story.php' style='" + bouton + "background:#F4E7E2;color:#C9897B'>Ouvrir mes suivis</a>" : "") +
     "<button id='fq-fermer' style='" + bouton + "background:transparent;color:#A89B96;border:1px solid #ECE5DF'>Fermer</button>"
   );
   const copier = boite.querySelector("#fq-copier");
