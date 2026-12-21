@@ -55,9 +55,13 @@ const BoutonClair = ({ children, ...props }) => (
   </button>
 );
 
+/* Favori court : charge l'outil publié avec l'appli (recolte.js).
+   Le code complet (codeRecolte) reste utilisable en secours, collé ailleurs. */
+const baseAppli = () => window.location.origin + window.location.pathname.replace(/[^/]*$/, "");
 export const marquePage = () =>
-  "javascript:" +
-  encodeURIComponent(codeRecolte.replace("__FANTHEQUE__", window.location.origin + window.location.pathname));
+  `javascript:(function(){var s=document.createElement('script');s.charset='utf-8';s.src='${baseAppli()}recolte.js?'+Date.now();` +
+  `s.onerror=function(){alert('Fanthèque : le site a bloqué l\\'outil.')};document.body.appendChild(s)})()`;
+export const codeComplet = () => codeRecolte.replaceAll("__FANTHEQUE__", baseAppli());
 
 export default function Importer({ fics, recues, oublierRecues, apresImport }) {
   const [items, setItems] = useState(recues || null);

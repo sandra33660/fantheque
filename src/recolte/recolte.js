@@ -1,5 +1,7 @@
 (async () => {
-  const CIBLE = "__FANTHEQUE__";
+  const CIBLE = "__FANTHEQUE__".startsWith("http")
+    ? "__FANTHEQUE__"
+    : new URL("./", (document.currentScript && document.currentScript.src) || "https://sandra33660.github.io/fantheque/").href;
   if (window.__fanthequeEnCours) return;
   window.__fanthequeEnCours = true;
   const boite = document.createElement("div");

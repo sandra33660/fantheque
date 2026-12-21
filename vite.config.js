@@ -5,8 +5,15 @@ import { readFile } from "node:fs/promises";
 
 /* « import code from './x.js?bookmarklet' » : le fichier minifié, en texte,
    pour fabriquer le marque-page de l'outil navigateur. */
+const minifier = async (fichier) =>
+  (await transform(await readFile(fichier, "utf8"), { minify: true, target: "es2020", charset: "ascii" })).code.trim();
+
 const bookmarklet = () => ({
   name: "bookmarklet",
+  // l'outil complet est aussi publié à côté de l'appli : recolte.js
+  async generateBundle() {
+    this.emitFile({ type: "asset", fileName: "recolte.js", source: await minifier("src/recolte/recolte.js") });
+  },
   async load(id) {
     if (!id.endsWith("?bookmarklet")) return null;
     const source = await readFile(id.replace(/\?bookmarklet$/, ""), "utf8");
