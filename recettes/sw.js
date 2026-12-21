@@ -1,5 +1,5 @@
 // Service worker : l'appli fonctionne hors ligne (les appels IA, eux, passent toujours par le réseau).
-const CACHE = "recettes-v1";
+const CACHE = "recettes-v2";
 const FILES = [
   "./", "index.html", "styles.css", "app.js", "db.js", "ai.js", "util.js", "seed.js",
   "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",

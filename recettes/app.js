@@ -785,16 +785,21 @@ function renderShopping() {
 function renderSettings() {
   setTop("Réglages");
   const s = aiSettings();
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const standalone = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   view.innerHTML = `
     ${!standalone ? `<section class="block install">
       <h3>📱 Installer sur ${isIOS ? "ton iPhone" : "ton téléphone"}</h3>
-      <ol class="small">
+      ${installPrompt ? `<button class="btn primary" id="install">📲 Installer l'appli</button>` : ""}
+      ${isIOS ? `<ol class="small">
         <li>Ouvre cette page dans <strong>Safari</strong>.</li>
         <li>Touche le bouton <strong>Partager</strong> <span class="kbd">⬆︎</span>.</li>
         <li>Choisis <strong>« Sur l'écran d'accueil »</strong>, puis <strong>Ajouter</strong>.</li>
-      </ol>
+      </ol>` : `<p class="small"><strong>Android (Samsung Galaxy…)</strong></p>
+      <ul class="small">
+        <li><strong>Chrome</strong> : menu <span class="kbd">⋮</span> → <strong>« Ajouter à l'écran d'accueil »</strong> (ou « Installer l'application ») → <strong>Installer</strong>.</li>
+        <li><strong>Samsung Internet</strong> : menu <span class="kbd">≡</span> → <strong>« Ajouter la page à »</strong> → <strong>« Écran d'accueil »</strong>.</li>
+      </ul>`}
       <p class="muted small">L'appli s'ouvre alors en plein écran, comme une vraie appli, et marche hors ligne.</p>
     </section>` : ""}
 
@@ -874,6 +879,12 @@ function renderSettings() {
     saveSettings({ ...all, ai });
   };
 
+  $("#install") && ($("#install").onclick = async () => {
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    renderSettings();
+  });
   $("#provider").onchange = () => { persist(); draw(); };
   draw();
 
@@ -899,5 +910,13 @@ function renderSettings() {
     location.hash = "#/";
   };
 }
+
+// Android (Chrome, Samsung Internet) : proposition d'installation native.
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  if (location.hash.startsWith("#/reglages")) renderSettings();
+});
 
 init();

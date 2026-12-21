@@ -1,6 +1,6 @@
 # 🍲 Mes Recettes
 
-Mon livre de recettes **dynamique**, installable sur iPhone, que je peux connecter à **n'importe quelle IA**.
+Mon livre de recettes **dynamique**, installable sur Android (Samsung…) et iPhone, que je peux connecter à **n'importe quelle IA**.
 
 ## Ce que fait l'appli
 
@@ -36,8 +36,14 @@ La clé reste **uniquement sur ton appareil** et n'est envoyée qu'au service ch
 
 **Format ouvert** : le format JSON d'une recette est affiché dans Réglages ; n'importe quelle IA peut produire un fichier que l'appli importe.
 
-## 📱 Installer sur iPhone
+## 📱 Installer sur ton téléphone
 
+**Android (Samsung Galaxy S25+, etc.)**
+- **Chrome** : menu ⋮ → **« Ajouter à l'écran d'accueil »** (ou « Installer l'application ») → **Installer**.
+- **Samsung Internet** : menu ≡ → **« Ajouter la page à »** → **« Écran d'accueil »**.
+- Ou dans l'appli : **Réglages → 📲 Installer l'appli** (quand le navigateur le propose).
+
+**iPhone**
 1. Ouvre l'adresse de l'appli dans **Safari**.
 2. Bouton **Partager** ⬆︎ → **« Sur l'écran d'accueil »** → **Ajouter**.
 
