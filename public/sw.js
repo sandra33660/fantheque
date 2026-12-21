@@ -1,12 +1,8 @@
-// Service worker : l'appli fonctionne hors ligne (les appels IA, eux, passent toujours par le réseau).
-const CACHE = "recettes-v2";
-const FILES = [
-  "./", "index.html", "styles.css", "app.js", "db.js", "ai.js", "util.js", "seed.js",
-  "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
-];
+// Service worker : l'appli s'ouvre même sans réseau (les données Supabase, elles, demandent une connexion).
+const CACHE = "fantheque-v1";
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "index.html", "manifest.webmanifest"])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -19,8 +15,8 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin) return; // API IA : réseau direct
-  // Réseau d'abord (pour recevoir les mises à jour), cache en secours hors ligne.
+  if (e.request.method !== "GET" || url.origin !== location.origin) return; // Supabase : réseau direct
+  // Réseau d'abord (mises à jour), cache en secours hors ligne.
   e.respondWith(
     fetch(e.request)
       .then((res) => {

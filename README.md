@@ -41,7 +41,25 @@ essayer, mais rien n'est sauvegardé.
 6. Relance `npm run dev`. L'écran de connexion apparaît : crée ton compte
    (un email de confirmation est envoyé), connecte-toi, et c'est parti !
 
-## 3 · Publier sur le Play Store (plus tard, avec Capacitor)
+## 3 · Mettre en ligne et installer sur ton téléphone
+
+L'appli est publiée automatiquement sur **GitHub Pages** à chaque modification
+(workflow `.github/workflows/pages.yml`) : **https://sandra33660.github.io/fantheque/**
+
+1. Activer une fois : **Settings → Pages → Source : GitHub Actions**.
+2. Pour la sauvegarde réelle en ligne, ajoute dans **Settings → Secrets and
+   variables → Actions → onglet Variables** :
+   `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` (les mêmes valeurs que `.env`),
+   puis relance le workflow. Sans elles, la version en ligne est en mode démo.
+3. Dans Supabase, **Authentication → URL Configuration → Site URL** :
+   mets l'adresse ci-dessus (pour les liens de confirmation par email).
+
+**Installer sur Android (Samsung…)** : ouvre l'adresse dans Chrome → menu ⋮ →
+« Ajouter à l'écran d'accueil ». Sur **Samsung Internet** : menu ≡ → « Ajouter la
+page à » → « Écran d'accueil ». **iPhone** : Safari → Partager → « Sur l'écran
+d'accueil ».
+
+## 4 · Publier sur le Play Store (plus tard, avec Capacitor)
 
 Quand l'appli te conviendra :
 
@@ -78,6 +96,8 @@ src/
   App.jsx           ← navigation par onglets + session
 supabase/
   schema.sql        ← script de création de la base
+public/
+  manifest.webmanifest, sw.js, icons/  ← installation sur téléphone + hors ligne
 maquette/
   maquette-elegance.jsx  ← la maquette d'origine, pour référence
 ```
