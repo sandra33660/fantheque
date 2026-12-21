@@ -177,6 +177,12 @@ export function preparer(items, existantes, choix) {
       const patch = { ...base, sources, tags };
       for (const c of ["resume", "fandom", "ship", "lien"]) if (!existante[c] && fic[c]) patch[c] = fic[c];
       if (!existante.mots && fic.mots) patch.mots = fic.mots;
+      // détails récupérés plus tard : vrai nombre de chapitres et statut
+      if ((existante.total || 1) <= 1 && fic.total > 1) {
+        patch.total = fic.total;
+        if (existante.liste === "finies") patch.lus = fic.total;
+      }
+      if (existante.statut !== "Complète" && fic.statut === "Complète") patch.statut = "Complète";
       if (existante.plateforme && existante.plateforme !== fic.plateforme && !existante.plateforme.includes(fic.plateforme))
         patch.plateforme = `${existante.plateforme} · ${fic.plateforme}`;
       const change =

@@ -118,7 +118,12 @@
       ecrire("<p>Détails des fics : " + i + " / " + aCompleter.length + "</p><p style='color:#A89B96'>Titre, résumé, fandom, couple, chapitres…</p>" +
         "<button id='fq-stop' style='" + b + "border:1px solid #ECE5DF;background:transparent;color:#A89B96'>Arrêter et envoyer</button>");
       boite.querySelector("#fq-stop").onclick = () => { stop = true; };
-      try { await ffnDetails(it); } catch (e) { erreurs.push("Détails arrêtés (" + e.message + ") après " + (i - 1) + " fics"); break; }
+      try {
+        for (let essai = 0; ; essai++) {
+          try { await ffnDetails(it); break; }
+          catch (e) { if (essai >= 3) throw e; await pause(5000 * (essai + 1)); }
+        }
+      } catch (e) { erreurs.push("Détails arrêtés (" + e.message + ") après " + (i - 1) + " fics"); break; }
       await pause(400);
     }
   };
