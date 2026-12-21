@@ -2,6 +2,7 @@ name: Publier la Fanthèque (GitHub Pages)
 
 on:
   push:
+    branches: ["claude/fanthèque-ui-design-49wk5f"] # la branche principale du dépôt
   workflow_dispatch:
 
 permissions:
