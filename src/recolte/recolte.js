@@ -158,7 +158,8 @@
   };
 
   try {
-    if (/fanfiction\.net|fictionpress\.com/.test(location.hostname)) await ffn();
+    if (/^m\./.test(location.hostname) && /fanfiction\.net|fictionpress\.com/.test(location.hostname)) { redirige = true; erreurs.push("Tu es sur la version mobile du site."); }
+    else if (/fanfiction\.net|fictionpress\.com/.test(location.hostname)) await ffn();
     else if (/wattpad\.com/.test(location.hostname)) await wp();
     else throw new Error("Ouvre d'abord fanfiction.net ou wattpad.com, connectée à ton compte.");
   } catch (e) { erreurs.push(e.message); }
@@ -182,9 +183,8 @@
     (erreurs.length ? "<p style='color:#C9897B'>" + erreurs.map(echap).join("<br>") + "</p>" : "") +
     (liste.length && lien ? "<a href='" + lien + "' style='" + bouton + "background:#2B2627;color:#fff'>Envoyer dans la Fanthèque</a>" : "") +
     (liste.length ? "<button id='fq-copier' style='" + bouton + "background:#F4E7E2;color:#C9897B'>Copier les données</button>" : "") +
-    (redirige ? "<p>FanFiction a redirigé l'outil vers une autre adresse. Touche le bouton ci-dessous, puis <b>relance l'outil Fantheque</b> sur la page qui s'ouvre.</p>" +
-      "<a href='/favorites/story.php' style='" + bouton + "background:#2B2627;color:#fff'>Ouvrir mes favoris</a>" +
-      "<a href='/alert/story.php' style='" + bouton + "background:#F4E7E2;color:#C9897B'>Ouvrir mes suivis</a>" : "") +
+    (redirige ? "<p>FanFiction envoie l'outil vers sa version mobile, qui n'a pas ces pages.</p><p><b>1.</b> Dans Chrome, touche <b>⋮</b> et coche <b>« Version pour ordinateur »</b>.<br><b>2.</b> Touche le bouton ci-dessous.<br><b>3.</b> Relance l'outil <b>Fantheque</b>.</p>" +
+      "<a href='https://www.fanfiction.net/' style='" + bouton + "background:#2B2627;color:#fff'>Ouvrir fanfiction.net</a>" : "") +
     "<button id='fq-fermer' style='" + bouton + "background:transparent;color:#A89B96;border:1px solid #ECE5DF'>Fermer</button>"
   );
   const copier = boite.querySelector("#fq-copier");
