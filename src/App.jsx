@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { supabase, estConfigure } from "./lib/supabase";
 import { modeDemo, listerFics, listerMoments, listerLectures } from "./lib/api";
 import { C, sans, serif } from "./lib/theme";
@@ -11,6 +11,7 @@ import Retrouve from "./screens/Retrouve";
 import Profil from "./screens/Profil";
 import Importer from "./screens/Importer";
 import { decoderLien, lireDonnees } from "./lib/import";
+import {partageDepuisQuery} from "./lib/liens";
 
 const CLE_RECUES = "fantheque-import";
 
@@ -29,8 +30,32 @@ export default function App() {
   const [fics, setFics] = useState([]);
   const [moments, setMoments] = useState([]);
   const [lectures, setLectures] = useState([]);
-  const [recues, setRecues] = useState(null); // fics envoyées par l'outil navigateur
+  const [recues, setRecues] = useState(null);
+  const [partage,setPartage]=useState(null);
+  const [backupRecue,setBackupRecue]=useState(null);
+  const [proprietaire,setProprietaire]=useState(null);
+  const [chargement,setChargement]=useState(false);
+  const [erreurChargement,setErreurChargement]=useState("");
+  const uid=modeDemo?"demo":session?.user?.id;
+  const actif=useRef(uid);
+  actif.current=uid;
+  const chargementSeq=useRef(0);
+  const comptePrecedent=useRef(null); // fics envoyées par l'outil navigateur
 
+  useEffect(()=>{
+    try{
+      const data=partageDepuisQuery(window.location.search);
+      if(data){
+        sessionStorage.setItem("fantheque-partage",JSON.stringify(data));
+        history.replaceState(null,"",window.location.pathname+window.location.hash);
+        setPartage(data);setEcran("ajouter");
+      }else{
+        const saved=sessionStorage.getItem("fantheque-partage");
+        if(saved){setPartage(JSON.parse(saved));setEcran("ajouter");}
+      }
+    }catch{}
+  },[]);
+  const oublierPartage=()=>{sessionStorage.removeItem("fantheque-partage");setPartage(null);};
   /* Données reçues dans l'adresse (#import=…) : gardées le temps de se connecter */
   useEffect(() => {
     const code = window.location.hash.match(/^#import=(.+)$/)?.[1];
@@ -63,7 +88,7 @@ export default function App() {
   /* Session : réelle via Supabase, ou factice en mode démo */
   useEffect(() => {
     if (modeDemo) {
-      setSession({ user: { email: "demo@fantheque.app", created_at: new Date().toISOString() } });
+      setSession({ user: { id:"demo", email: "demo@fantheque.app", created_at: new Date().toISOString() } });
       return;
     }
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -72,19 +97,31 @@ export default function App() {
   }, []);
 
   const recharger = useCallback(async () => {
+    if (!uid) return;
+    const seq=++chargementSeq.current;
+    setChargement(true);
+    setErreurChargement("");
     try {
-      const [f, m, l] = await Promise.all([listerFics(), listerMoments(), listerLectures()]);
-      setFics(f);
-      setMoments(m);
-      setLectures(l);
+      const [f,m,l]=await Promise.all([listerFics(),listerMoments(),listerLectures()]);
+      if(actif.current!==uid || seq!==chargementSeq.current)return;
+      setFics(f);setMoments(m);setLectures(l);setProprietaire(uid);
     } catch (err) {
-      console.error("Chargement impossible :", err);
+      if(actif.current===uid && seq===chargementSeq.current)setErreurChargement(err.message || "Impossible de charger la bibliothèque.");
+    } finally {
+      if(actif.current===uid && seq===chargementSeq.current)setChargement(false);
     }
-  }, []);
+  }, [uid]);
 
   useEffect(() => {
-    if (session) recharger();
-  }, [session, recharger]);
+    setFics([]);setMoments([]);setLectures([]);setProprietaire(null);setFicOuverteId(null);
+    if(comptePrecedent.current && comptePrecedent.current!==uid) {
+      setBackupRecue(null);setRecues(null);setPartage(null);setEcran("biblio");
+      sessionStorage.removeItem(CLE_RECUES);sessionStorage.removeItem("fantheque-partage");
+    }
+    comptePrecedent.current=uid;
+    if(uid)recharger();
+    return ()=>{++chargementSeq.current;};
+  }, [uid,recharger]);
 
   const ficOuverte = fics.find((f) => f.id === ficOuverteId) ?? null;
 
@@ -93,6 +130,7 @@ export default function App() {
   const changerEcran = (id) => {
     setEcran(id);
     setFicOuverteId(null);
+    if(id!=="ajouter"&&partage)oublierPartage();
   };
 
   const tabs = [
@@ -162,8 +200,14 @@ export default function App() {
 
         {session === null && estConfigure && <Connexion />}
 
-        {session && (
+        {session && proprietaire!==uid && (
+          <div style={{flex:1,padding:24,fontFamily:sans}} role="status">
+            {erreurChargement ? <><p role="alert">{erreurChargement}</p><button onClick={recharger}>Réessayer</button></> : "Chargement de ta bibliothèque…"}
+          </div>
+        )}
+        {session && proprietaire===uid && (
           <>
+            {erreurChargement && <div role="alert" style={{padding:10,color:C.charbon}}>Mise à jour impossible. <button onClick={recharger}>Réessayer</button></div>}
             <div style={{ flex: 1, overflowY: "auto", paddingBottom: 20 }}>
               {ficOuverte ? (
                 <FicheFic
@@ -179,7 +223,9 @@ export default function App() {
                   )}
                   {ecran === "ajouter" && (
                     <Ajouter
+                      partage={partage}
                       apresAjout={async () => {
+                        oublierPartage();
                         await recharger();
                         setEcran("biblio");
                       }}
@@ -190,7 +236,7 @@ export default function App() {
                   )}
                   {ecran === "stats" && <Stats fics={fics} lectures={lectures} />}
                   {ecran === "profil" && (
-                    <Profil session={session} fics={fics} ouvrirImport={() => changerEcran("importer")} />
+                    <Profil key={uid} session={session} fics={fics} moments={moments} lectures={lectures} rafraichir={recharger} backupRecue={backupRecue} oublierBackup={()=>setBackupRecue(null)} ouvrirImport={() => changerEcran("importer")} />
                   )}
                   {ecran === "importer" && (
                     <Importer
@@ -198,6 +244,7 @@ export default function App() {
                       recues={recues}
                       oublierRecues={oublierRecues}
                       apresImport={recharger}
+                      ouvrirRestauration={backup=>{setBackupRecue(backup);changerEcran("profil");}}
                     />
                   )}
                 </>

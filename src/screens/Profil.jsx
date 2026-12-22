@@ -1,24 +1,16 @@
 import React from "react";
+import Sauvegardes from "../components/Sauvegardes";
 import { supabase } from "../lib/supabase";
 import { modeDemo } from "../lib/api";
 import { C, serif, sans } from "../lib/theme";
 import { Entete, Etiquette } from "../components/ui";
 
-export default function Profil({ session, fics, ouvrirImport }) {
+export default function Profil({ session, fics,moments,lectures,rafraichir,backupRecue,oublierBackup, ouvrirImport }) {
   const email = session?.user?.email ?? "";
   const initiale = (email[0] || "F").toUpperCase();
   const depuis = session?.user?.created_at
     ? new Date(session.user.created_at).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })
     : "";
-
-  const exporter = () => {
-    const blob = new Blob([JSON.stringify(fics, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "fantheque.json";
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
 
   const deconnexion = async () => {
     if (modeDemo) {
@@ -30,7 +22,6 @@ export default function Profil({ session, fics, ouvrirImport }) {
 
   const lignes = [
     { label: "Importer mes fics", badge: "Wattpad · FFnet", action: ouvrirImport },
-    { label: "Exporter ma bibliothèque", badge: "JSON", action: exporter },
     { label: "Thème", badge: "Élégance" },
     { label: "Rappels de lecture", badge: "Bientôt" },
     { label: "Confidentialité & RGPD" },
@@ -69,6 +60,7 @@ export default function Profil({ session, fics, ouvrirImport }) {
         </div>
       </div>
 
+      <Sauvegardes session={session} fics={fics} moments={moments} lectures={lectures} rafraichir={rafraichir} backupRecue={backupRecue} oublierBackup={oublierBackup} />
       <div style={{ marginTop: 14 }}>
         {lignes.map(({ label, badge, action }, i) => (
           <div

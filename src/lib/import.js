@@ -85,7 +85,7 @@ export function versFic(it, liste) {
   const total = it.total || nombreDans(it.meta, /Chapters:\s*([\d,]+)/) || 1;
   const mots = it.mots || nombreDans(it.meta, /Words:\s*([\d,]+)/);
   const complete = it.complete ?? /Complete/.test(it.meta || "");
-  const tags = [];
+  const tags = Array.isArray(it.tags) ? it.tags.filter(t=>typeof t==="string") : [];
   if (it.mature || /Rated:\s*(Fiction\s*)?M/.test(it.meta || "")) tags.push("M");
   for (const g of it.groupes || []) {
     if (/^Liste de Lecture de /i.test(g)) continue;
@@ -97,7 +97,7 @@ export function versFic(it, liste) {
     auteur: (it.auteur || "").trim(),
     fandom: detecterFandom(it),
     ship: detecterShip(it),
-    plateforme: it.src === "ffn" ? "FFnet" : it.src === "wp" ? "Wattpad" : it.plateforme || "Autre",
+    plateforme: it.src === "ffn" ? "FFnet" : it.src === "wp" ? "Wattpad" : it.src==="ao3" ? "AO3" : it.src==="mortelbook" ? "Mortelbook" : it.plateforme || "Autre",
     statut: complete ? "Complète" : "En cours d'écriture",
     lien: it.lien || (it.src === "ffn" ? `https://www.fanfiction.net/s/${it.sid}/1/` : ""),
     lus: liste === "finies" ? total : 0,
@@ -128,6 +128,7 @@ export const depuisWattpad = (s, groupe) => ({
 /* ── Liste par défaut selon l'origine ────────────────────── */
 export function listeParDefaut(groupe) {
   if (/^Suivis|^Bibliothèque/.test(groupe)) return "encours";
+  if (/^Favoris AO3|^Mortelbook/.test(groupe)) return "alire";
   if (/^Archives|^Favoris/.test(groupe)) return "finies";
   return "finies";
 }
@@ -177,10 +178,18 @@ export function preparer(items, existantes, choix) {
       const patch = { ...base, sources, tags };
       for (const c of ["resume", "fandom", "ship", "lien"]) if (!existante[c] && fic[c]) patch[c] = fic[c];
       if (!existante.mots && fic.mots) patch.mots = fic.mots;
+      if ((!existante.auteur) && fic.auteur) patch.auteur=fic.auteur;
+      if (/^AO3 #\d+$/.test(existante.titre) && !/^AO3 #\d+$/.test(fic.titre)) patch.titre=fic.titre;
       // détails récupérés plus tard : vrai nombre de chapitres et statut
       if ((existante.total || 1) <= 1 && fic.total > 1) {
         patch.total = fic.total;
         if (existante.liste === "finies") patch.lus = fic.total;
+      }
+      // Même source et total plus élevé : nouveaux chapitres, sans fausser
+      // le journal ni les marquer lus.
+      if ((existante.sources||[]).includes(fic.sources[0]) && existante.total>1 && fic.total>existante.total) {
+        patch.total=fic.total;
+        if(existante.liste==="finies")patch.liste="encours";
       }
       if (existante.statut !== "Complète" && fic.statut === "Complète") patch.statut = "Complète";
       if (existante.plateforme && existante.plateforme !== fic.plateforme && !existante.plateforme.includes(fic.plateforme))
@@ -217,20 +226,14 @@ export function preparer(items, existantes, choix) {
 export function lireDonnees(texte) {
   const d = JSON.parse(texte);
   if (d && Array.isArray(d.items)) return d.items; // outil navigateur
-  if (Array.isArray(d) && d.every((x) => x && x.titre !== undefined)) {
-    // export Fanthèque : déjà au bon format → éléments « autre »
-    return d.map((f, i) => ({
-      src: f.sources?.[0]?.split(":")[0] || "fan",
-      sid: f.sources?.[0]?.split(":")[1] || `${i}-${normaliser(f.titre)}`,
-      titre: f.titre,
-      auteur: f.auteur,
-      fandom: f.fandom,
-      resume: f.resume,
-      lien: f.lien,
-      total: f.total,
-      complete: f.statut === "Complète",
-      groupes: ["Fichier Fanthèque"],
-    }));
+  if(d?.app==="mortelbook"&&d.version===1){
+    const s=d.story;
+    if(!s || typeof s.title!=="string" || !s.title.trim() || !Array.isArray(s.chapters))throw new Error("Histoire Mortelbook invalide.");
+    const sid=String(s.id || (s.createdAt||"")+"-"+normaliser(s.title));
+    return [{src:"mortelbook",sid,titre:s.title,auteur:typeof s.author==="string"?s.author:"Mortelbook",resume:typeof s.summary==="string"?s.summary:"",total:Math.max(1,s.chapters.length),complete:true,groupes:["Mortelbook"],tags:Array.isArray(s.characters)?s.characters.filter(x=>typeof x==="string"):[]}];
+  }
+  if(d?.app==="fantheque" || (Array.isArray(d)&&d.every(x=>x&&x.titre!==undefined))){
+    throw new Error("Utilise la restauration complète dans Profil pour conserver toutes tes données.");
   }
   throw new Error("Format non reconnu.");
 }

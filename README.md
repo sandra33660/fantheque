@@ -99,3 +99,39 @@ public/
 maquette/
   maquette-elegance.jsx  ← la maquette d'origine, pour référence
 ```
+
+
+## Version en développement : fiabilité et import
+
+**Migration obligatoire avant tout déploiement** : sur un projet Supabase de
+test, puis sur le projet réel après sauvegarde de la base, exécuter
+[la migration 20261222](supabase/migrations/20261222_fantheque_reliability.sql).
+Elle ajoute le champ de suivi, les fonctions transactionnelles de lecture
+et restauration et renforce les contrôles d'appartenance. Aucune migration
+n'est lancée automatiquement par GitHub Pages.
+
+- Profil → export JSON versionné avec fiches, souvenirs et journal, sans
+  identifiant de compte. Restauration avec aperçu, fusion non destructive :
+  les versions différentes restent des copies indépendantes. Les anciens
+  exports par tableau sont importés sans modifier leur progression.
+- Retrouve-fic : recherche locale par mots (accents/coquilles légères),
+  classée par pertinence dans toute la bibliothèque et les souvenirs.
+- Installer la PWA via Chrome Android pour envoyer une URL de fic depuis
+  le menu Partager lorsque le navigateur prend en charge Web Share Target ;
+  sinon, coller l'URL dans l'écran d'ajout.
+- Importer AO3 à partir de liens ou du HTML de favoris enregistré par
+  l'utilisateur. Aucun robot ni accès automatique à son compte. Les liens
+  seuls donnent une fiche provisoire (titre modifiable), le HTML peut
+  fournir résumé/auteur/chapitres/tags si présents.
+- JSON Mortelbook v1 importable comme fic (métadonnées et nombre de chapitres).
+- Cocher « Suivre les nouveaux chapitres » ouvre une liste dédiée dans la
+  bibliothèque. La vérification est manuelle via les liens : aucune
+  notification automatique ni récupération distante n'est annoncée.
+- Tests : npm test (Node 20+) ; CI compile les branches sans publier. Pages
+  ne se publie que depuis la branche principale.
+
+Le service worker conserve seulement le code de l'application, jamais les
+données privées de Supabase. Une connexion reste nécessaire pour consulter
+ou modifier la bibliothèque réelle. Les tests de migration, authentification,
+partage Android et restauration doivent être effectués sur un projet de test
+avant mise en production.
