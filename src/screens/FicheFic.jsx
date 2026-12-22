@@ -22,7 +22,7 @@ export default function FicheFic({ fic, moments, retour, onMaj }) {
     try {
       const lus = fic.lus + 1;
       let liste = fic.liste;
-      if (lus >= fic.total && fic.statut === "Complète") liste = "finies";
+      if (lus >= fic.total) liste = "finies";
       else if (liste === "alire") liste = "encours";
       await majFic(fic.id, { lus, liste });
       await enregistrerLecture(fic.id);
@@ -30,6 +30,26 @@ export default function FicheFic({ fic, moments, retour, onMaj }) {
     } finally {
       setOccupe(false);
     }
+  };
+
+  const changerListe = async (liste) => {
+    if (liste === fic.liste) return;
+    const champs = { liste };
+    if (liste === "finies") champs.lus = fic.total;
+    if (liste === "alire") champs.lus = 0;
+    await majFic(fic.id, champs);
+    await onMaj();
+  };
+
+  const changerTotal = async () => {
+    const r = window.prompt("Nombre total de chapitres ?", String(fic.total));
+    const total = parseInt(r, 10);
+    if (!total || total < 1 || total === fic.total) return;
+    const champs = { total, lus: Math.min(fic.lus, total) };
+    if (fic.liste === "finies") champs.lus = total;
+    else if (fic.lus >= total) champs.liste = "finies";
+    await majFic(fic.id, champs);
+    await onMaj();
   };
 
   const changerNote = async (n) => {
@@ -123,7 +143,10 @@ export default function FicheFic({ fic, moments, retour, onMaj }) {
           }}
         >
           <span style={{ fontFamily: serif, fontSize: 19, color: C.charbon }}>
-            Chapitre {fic.lus} <span style={{ color: C.taupe, fontSize: 15 }}>sur {fic.total}</span>
+            Chapitre {fic.lus}{" "}
+            <span onClick={changerTotal} title="Modifier le nombre de chapitres" style={{ color: C.taupe, fontSize: 15, cursor: "pointer", borderBottom: `1px dotted ${C.taupe}` }}>
+              sur {fic.total}
+            </span>
           </span>
           <button
             onClick={plusUnChapitre}
@@ -148,6 +171,39 @@ export default function FicheFic({ fic, moments, retour, onMaj }) {
       </div>
 
       <div style={{ height: 1, background: C.filet, margin: "26px 0" }} />
+
+      {/* Liste : À lire / En cours / Terminée */}
+      <div style={{ display: "flex", gap: 8, margin: "-8px 0 26px" }}>
+        {[
+          ["alire", "À lire"],
+          ["encours", "En cours"],
+          ["finies", "Terminée"],
+        ].map(([id, label]) => {
+          const actif = fic.liste === id;
+          return (
+            <button
+              key={id}
+              onClick={() => changerListe(id)}
+              style={{
+                flex: 1,
+                padding: "9px 0",
+                borderRadius: 999,
+                fontFamily: sans,
+                fontSize: 10,
+                letterSpacing: 1.5,
+                textTransform: "uppercase",
+                fontWeight: actif ? 500 : 300,
+                color: actif ? "#fff" : C.taupe,
+                background: actif ? C.nude : "transparent",
+                border: `1px solid ${actif ? C.nude : C.filet}`,
+                cursor: "pointer",
+              }}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Résumé et liens (fics importées) */}
       {(fic.resume || (fic.sources || []).length > 1) && (
