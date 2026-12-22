@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from "react";
+import { estSauvegarde } from "../lib/backup";
+import {itemsAO3DepuisHTML,itemsAO3DepuisLiens} from "../lib/liens";
 import { importerFics, listesWattpad } from "../lib/api";
 import { preparer, lireDonnees, depuisWattpad, listeParDefaut } from "../lib/import";
 import { C, serif, sans } from "../lib/theme";
@@ -63,9 +65,10 @@ export const marquePage = () =>
   `s.onerror=function(){alert('Fanthèque : le site a bloqué l\\'outil.')};document.body.appendChild(s)})()`;
 export const codeComplet = () => codeRecolte.replaceAll("__FANTHEQUE__", baseAppli());
 
-export default function Importer({ fics, recues, oublierRecues, apresImport }) {
+export default function Importer({ fics, recues, oublierRecues, apresImport,ouvrirRestauration }) {
   const [items, setItems] = useState(recues || null);
   const [choix, setChoix] = useState({});
+  const [liensAO3,setLiensAO3]=useState("");
   const [nomWp, setNomWp] = useState(() => localStorage.getItem("fanthequeWp") || "");
   const [texte, setTexte] = useState("");
   const [occupe, setOccupe] = useState("");
@@ -109,6 +112,8 @@ export default function Importer({ fics, recues, oublierRecues, apresImport }) {
 
   const lireTexte = (t) => {
     try {
+      const data=JSON.parse(t);
+      if(estSauvegarde(data)){ouvrirRestauration(data);return;}
       charger(lireDonnees(t));
     } catch (e) {
       setErreur(`Données illisibles : ${e.message}`);
@@ -244,6 +249,18 @@ export default function Importer({ fics, recues, oublierRecues, apresImport }) {
         </Bloc>
       ) : (
         <>
+          <Bloc titre="AO3 · favoris">
+            <Texte>Colle des liens AO3 (un par ligne) ou charge un fichier HTML de tes favoris enregistré depuis ton navigateur. Aucune connexion ni collecte automatique à AO3.</Texte>
+            <textarea aria-label="Liens AO3" value={liensAO3} onChange={e=>setLiensAO3(e.target.value)} placeholder="https://archiveofourown.org/works/…" style={{width:"100%",height:75}}/>
+            <BoutonClair disabled={!liensAO3.trim()} onClick={()=>charger(itemsAO3DepuisLiens(liensAO3))}>Préparer l'import des liens</BoutonClair>
+            <label style={{fontFamily:sans,fontSize:12}}>Fichier HTML des favoris AO3
+              <input type="file" accept=".html,.htm,text/html" style={{width:"100%",margin:"8px 0"}} onChange={async e=>{
+                const f=e.target.files?.[0];e.target.value="";
+                if(!f)return;
+                try{charger(itemsAO3DepuisHTML(await f.text()));}catch(err){setErreur(err.message);}
+              }}/>
+            </label>
+          </Bloc>
           <Bloc titre="Wattpad · listes publiques">
             <Texte>Tes listes de lecture publiques, sans te connecter. Ta bibliothèque et tes archives passent par l'outil navigateur ci-dessous.</Texte>
             <ChampTexte

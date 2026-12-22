@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { ajouterFic } from "../lib/api";
+import { ficheDepuisLien } from "../lib/liens";
 import { C, serif } from "../lib/theme";
 import { Entete, Etiquette, ChampTexte, Chips, BoutonPlein } from "../components/ui";
 
-const PLATEFORMES = ["AO3", "FFnet", "Wattpad", "Autre"];
+const PLATEFORMES = ["AO3", "FFnet", "Wattpad", "Mortelbook", "Autre"];
 const STATUTS = ["En cours d'écriture", "Complète"];
 const LISTES = [
   { label: "À lire", id: "alire" },
@@ -11,15 +12,15 @@ const LISTES = [
   { label: "Terminées", id: "finies" },
 ];
 
-export default function Ajouter({ apresAjout }) {
-  const [lien, setLien] = useState("");
-  const [titre, setTitre] = useState("");
+export default function Ajouter({ apresAjout,partage }) {
+  const [lien, setLien] = useState(partage?.lien||"");
+  const [titre, setTitre] = useState(partage?.titre||"");
   const [auteur, setAuteur] = useState("");
   const [total, setTotal] = useState("");
   const [ship, setShip] = useState("");
   const [fandom, setFandom] = useState("");
   const [tags, setTags] = useState("");
-  const [plateforme, setPlateforme] = useState("AO3");
+  const [plateforme, setPlateforme] = useState(partage?.plateforme||"AO3");
   const [statut, setStatut] = useState("En cours d'écriture");
   const [liste, setListe] = useState("alire");
   const [erreur, setErreur] = useState("");
@@ -28,18 +29,21 @@ export default function Ajouter({ apresAjout }) {
   const valider = async (e) => {
     e.preventDefault();
     setErreur("");
+    const lienConnu=ficheDepuisLien(lien);
+    if (!titre.trim()) {setErreur("Ajoute le titre de la fic.");return;}
     setChargement(true);
     try {
       await ajouterFic({
-        lien: lien.trim(),
+        lien: lienConnu?.lien || lien.trim(),
+        sources: lienConnu ? [lienConnu.src+":"+lienConnu.sid] : [],
         titre: titre.trim(),
         auteur: auteur.trim(),
         ship: ship.trim(),
         fandom: fandom.trim(),
-        plateforme,
+        plateforme:lienConnu?.plateforme||plateforme,
         statut,
         liste,
-        lus: 0,
+        lus: liste === "finies" ? Math.max(1, parseInt(total,10) || 1) : 0,
         total: Math.max(1, parseInt(total, 10) || 1),
         tags: tags
           .split(",")
@@ -62,7 +66,12 @@ export default function Ajouter({ apresAjout }) {
         label="Lien"
         placeholder="archiveofourown.org/works/…"
         value={lien}
-        onChange={(e) => setLien(e.target.value)}
+        onChange={(e) => {
+          const valeur=e.target.value;
+          setLien(valeur);
+          const f=ficheDepuisLien(valeur);
+          if(f){setPlateforme(f.plateforme);if(!titre && f.titre)setTitre(f.titre);}
+        }}
       />
       <ChampTexte
         label="Titre"

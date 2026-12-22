@@ -8,6 +8,7 @@ export default function Bibliotheque({ fics, ouvrirFic, ouvrirImport }) {
   const [onglet, setOnglet] = useState("encours");
   const [recherche, setRecherche] = useState("");
   const [limite, setLimite] = useState(40);
+  const [suivi,setSuivi]=useState(false);
   const onglets = [
     { id: "encours", label: "En cours" },
     { id: "alire", label: "À lire" },
@@ -19,7 +20,7 @@ export default function Bibliotheque({ fics, ouvrirFic, ouvrirImport }) {
     const t = sansAccent([f.titre, f.auteur, f.ship, f.fandom, (f.tags || []).join(" ")].join(" "));
     return mots.every((m) => t.includes(m));
   };
-  const filtrees = fics.filter((f) => f.liste === onglet && correspond(f));
+  const filtrees = fics.filter((f) => (suivi?f.suivi:f.liste===onglet) && correspond(f));
   const visibles = filtrees.slice(0, limite);
   const compte = (id) => fics.filter((f) => f.liste === id).length;
 
@@ -57,7 +58,8 @@ export default function Bibliotheque({ fics, ouvrirFic, ouvrirImport }) {
         })}
       </div>
 
-      {fics.length > 8 && (
+      <label style={{fontFamily:sans,fontSize:12,display:"block",margin:"10px 0"}}><input type="checkbox" checked={suivi} onChange={e=>{setSuivi(e.target.checked);setLimite(40);}}/> Fics à surveiller (toutes listes)</label>
+      {fics.length > 0 && (
         <input
           type="search"
           value={recherche}

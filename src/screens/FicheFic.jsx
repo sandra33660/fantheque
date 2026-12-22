@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   majFic,
-  enregistrerLecture,
+  lireChapitre,
   ajouterMoment,
   supprimerMoment,
   supprimerFic,
@@ -14,19 +14,17 @@ export default function FicheFic({ fic, moments, retour, onMaj }) {
   const [souvenir, setSouvenir] = useState("");
   const [occupe, setOccupe] = useState(false);
   const [resumeOuvert, setResumeOuvert] = useState(false);
+  const [erreur,setErreur]=useState("");
   const pct = fic.total ? Math.round((fic.lus / fic.total) * 100) : 0;
 
   const plusUnChapitre = async () => {
     if (occupe || fic.lus >= fic.total) return;
     setOccupe(true);
     try {
-      const lus = fic.lus + 1;
-      let liste = fic.liste;
-      if (lus >= fic.total) liste = "finies";
-      else if (liste === "alire") liste = "encours";
-      await majFic(fic.id, { lus, liste });
-      await enregistrerLecture(fic.id);
+      setErreur('');
+      await lireChapitre(fic.id);
       await onMaj();
+    } catch(e) {setErreur(e.message || 'Impossible de noter ce chapitre.');
     } finally {
       setOccupe(false);
     }
@@ -46,7 +44,7 @@ export default function FicheFic({ fic, moments, retour, onMaj }) {
     const total = parseInt(r, 10);
     if (!total || total < 1 || total === fic.total) return;
     const champs = { total, lus: Math.min(fic.lus, total) };
-    if (fic.liste === "finies") champs.lus = total;
+    if (fic.liste === "finies" && total > fic.lus) champs.liste = "encours";
     else if (fic.lus >= total) champs.liste = "finies";
     await majFic(fic.id, champs);
     await onMaj();
@@ -66,9 +64,12 @@ export default function FicheFic({ fic, moments, retour, onMaj }) {
   const capturerSouvenir = async () => {
     const extrait = souvenir.trim();
     if (!extrait) return;
-    setSouvenir("");
-    await ajouterMoment(fic.id, extrait);
-    await onMaj();
+    try {
+      setErreur("");
+      await ajouterMoment(fic.id, extrait);
+      setSouvenir("");
+      await onMaj();
+    } catch(e) {setErreur(e.message || "Impossible d'enregistrer le souvenir.");}
   };
 
   const supprimer = async () => {
@@ -80,6 +81,7 @@ export default function FicheFic({ fic, moments, retour, onMaj }) {
 
   return (
     <div style={{ padding: "0 24px" }}>
+      {erreur && <p role="alert">{erreur}</p>}
       <button
         onClick={retour}
         style={{
@@ -307,6 +309,22 @@ export default function FicheFic({ fic, moments, retour, onMaj }) {
       <div style={{ height: 1, background: C.filet, margin: "22px 0" }} />
 
       {/* Souvenirs 📍 — alimentent l'écran Retrouve-fic */}
+      <button style={{display:"block",margin:"12px 0"}} type="button" onClick={async()=>{
+        const titre=window.prompt("Titre de la fic",fic.titre);
+        if(titre===null || !titre.trim())return;
+        const auteur=window.prompt("Auteur·ice de la fic",fic.auteur);
+        if(auteur===null)return;
+        try{await majFic(fic.id,{titre:titre.trim(),auteur:auteur.trim()});await onMaj();}
+        catch(e){setErreur(e.message);}
+      }}>Modifier titre / auteur</button>
+      <label style={{display:"block",margin:"18px 0",fontFamily:sans}}>
+        <input type="checkbox" checked={!!fic.suivi} onChange={async e=>{
+          setErreur("");
+          try{ await majFic(fic.id,{suivi:e.target.checked}); await onMaj(); }
+          catch(err){setErreur(err.message);}
+        }} /> Suivre les nouveaux chapitres
+      </label>
+      {fic.suivi && <p style={{fontFamily:sans,fontSize:12,color:C.taupe}}>Vérifie le lien de la fic puis ajuste son total si de nouveaux chapitres sont publiés. Cette liste n'effectue pas de vérification automatique pour le moment.</p>}
       <Etiquette>Mes souvenirs de lecture</Etiquette>
       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
         <input

@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/claude/fanthèque-ui-design-49wk5f'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -27,6 +28,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - run: npm test
       # Les infos Supabase (publiques) sont lues dans .env.production.
       - run: npm run build
       - uses: actions/configure-pages@v5

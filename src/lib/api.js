@@ -115,21 +115,20 @@ const idDemo = () =>
 
 /* ── Fics ─────────────────────────────────────────────────── */
 
-export async function listerFics() {
-  if (modeDemo) return [...demo.fics];
-  // Supabase renvoie au plus 1000 lignes par requête : on pagine.
-  const toutes = [];
-  for (let debut = 0; ; debut += 1000) {
-    const { data, error } = await supabase
-      .from("fics")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .order("id")
-      .range(debut, debut + 999);
-    if (error) throw error;
+async function listerTout(table,ordre) {
+  const toutes=[];
+  for(let debut=0;;debut+=1000) {
+    let requete=supabase.from(table).select('*');
+    for(const [col,ascending] of ordre) requete=requete.order(col,{ascending});
+    const {data,error}=await requete.range(debut,debut+999);
+    if(error) throw error;
     toutes.push(...data);
-    if (data.length < 1000) return toutes;
+    if(data.length<1000) return toutes;
   }
+}
+export async function listerFics() {
+  if(modeDemo) return [...demo.fics];
+  return listerTout('fics',[['created_at',false],['id',true]]);
 }
 
 /* Import en masse : insertions par paquets, puis fusions une à une */
@@ -206,12 +205,7 @@ export async function supprimerFic(id) {
 
 export async function listerMoments() {
   if (modeDemo) return [...demo.moments];
-  const { data, error } = await supabase
-    .from("moments")
-    .select("*")
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return data;
+  return listerTout('moments',[['created_at',false],['id',true]]);
 }
 
 export async function ajouterMoment(ficId, extrait) {
@@ -236,9 +230,7 @@ export async function supprimerMoment(id) {
 
 export async function listerLectures() {
   if (modeDemo) return [...demo.lectures];
-  const { data, error } = await supabase.from("lectures").select("*");
-  if (error) throw error;
-  return data;
+  return listerTout('lectures',[['jour',true],['id',true]]);
 }
 
 export async function enregistrerLecture(ficId) {
@@ -253,4 +245,32 @@ export async function enregistrerLecture(ficId) {
   }
   const { error } = await supabase.from("lectures").insert({ fic_id: ficId });
   if (error) throw error;
+}
+
+/* Transaction côté base : progression et journal sont inséparables. */
+export async function lireChapitre(ficId) {
+  if (modeDemo) {
+    const f=demo.fics.find(row=>row.id===ficId);
+    if(!f || f.lus>=f.total)return;
+    const lus=f.lus+1;
+    Object.assign(f,{lus,liste:lus===f.total?"finies":f.liste==="alire"?"encours":f.liste});
+    await enregistrerLecture(ficId);
+    return;
+  }
+  const {error}=await supabase.rpc("lire_chapitre",{p_fic_id:ficId});
+  if(error)throw error;
+}
+export async function restaurerSauvegarde(plan,uid) {
+  if(modeDemo) {
+    demo.fics.unshift(...plan.fics);
+    demo.moments.unshift(...plan.moments.map(m=>({id:idDemo(),...m})));
+    demo.lectures.push(...plan.lectures.map(l=>({id:idDemo(),...l})));
+    return;
+  }
+  const {data:{user},error:authError}=await supabase.auth.getUser();
+  if(authError || user?.id!==uid)throw new Error("Compte changé. Rouvre la sauvegarde.");
+  const {error}=await supabase.rpc("restaurer_sauvegarde",{
+    p_user_id:uid, p_fics:plan.fics, p_moments:plan.moments,p_lectures:plan.lectures
+  });
+  if(error)throw error;
 }
