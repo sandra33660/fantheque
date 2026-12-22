@@ -27,6 +27,7 @@ essayer, mais rien n'est sauvegardé.
    contenu de [`supabase/schema.sql`](supabase/schema.sql) et clique **Run**.
    Cela crée les tables (`fics`, `moments`, `lectures`) avec la sécurité
    Row Level Security : chaque compte ne voit que ses propres données.
+   Exécute ensuite la [migration](supabase/migrations/20261222_fantheque_reliability.sql) avant de lancer l'application.
 3. Vérifie que la connexion par email est active : **Authentication →
    Sign In / Up → Email** (c'est le cas par défaut).
 4. Récupère tes clés : **Project Settings → API** → copie *Project URL* et
@@ -127,7 +128,8 @@ n'est lancée automatiquement par GitHub Pages.
 - Cocher « Suivre les nouveaux chapitres » ouvre une liste dédiée dans la
   bibliothèque. La vérification est manuelle via les liens : aucune
   notification automatique ni récupération distante n'est annoncée.
-- Tests : npm test (Node 20+) ; CI compile les branches sans publier. Pages
+- Tests : npm test (Node 20+) ; CI compile les branches et vérifie la migration
+  sur PostgreSQL éphémère avec rôles de test, sans publier. Pages
   ne se publie que depuis la branche principale.
 
 Le service worker conserve seulement le code de l'application, jamais les
