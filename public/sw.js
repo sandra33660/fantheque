@@ -1,8 +1,8 @@
 // Service worker : l'appli s'ouvre même sans réseau (les données Supabase, elles, demandent une connexion).
-const CACHE = "fantheque-v4";
+const CACHE = "fantheque-v5";
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "index.html", "manifest.webmanifest"])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "index.html", "manifest.webmanifest"].map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -18,7 +18,8 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.origin !== location.origin) return; // Supabase : réseau direct
   // Réseau d'abord (mises à jour), cache en secours hors ligne.
   e.respondWith(
-    fetch(e.request)
+    // « no-cache » : toujours revérifier auprès du serveur pour recevoir les nouvelles versions
+    fetch(new Request(e.request.url, { cache: "no-cache", credentials: "same-origin" }))
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
