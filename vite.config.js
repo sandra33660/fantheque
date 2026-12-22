@@ -11,8 +11,9 @@ const minifier = async (fichier) =>
 const bookmarklet = () => ({
   name: "bookmarklet",
   // l'outil complet est aussi publié à côté de l'appli : recolte.js
-  async generateBundle() {
+  async generateBundle(_,bundle) {
     this.emitFile({ type: "asset", fileName: "recolte.js", source: await minifier("src/recolte/recolte.js") });
+    this.emitFile({type:"asset",fileName:"precache.json",source:JSON.stringify(Object.keys(bundle).filter(p=>p.startsWith("assets/")))});
   },
   async load(id) {
     if (!id.endsWith("?bookmarklet")) return null;
